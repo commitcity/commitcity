@@ -284,6 +284,8 @@ Open http://localhost:3000.
 
 The fixture cities at `/dev/city` need nothing else. To load real GitHub data, copy `.env.example` to `.env.local` and set `GITHUB_TOKEN` to a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with no extra permissions. Then `/dev/github/<login>` returns that account's `CityInput` as JSON. Tests never need a token: they replay recorded responses from `fixtures/github/`.
 
+Sign-in (`/login`) is GitHub OAuth only: no password and no other provider. The page renders without secrets. Completing sign-in needs `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and `AUTH_SECRET` in `.env.local` (see `.env.example`). The OAuth tests do not call GitHub; they pass a fake `fetch`.
+
 ### Commands
 
 | Command | What it does |

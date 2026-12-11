@@ -451,6 +451,15 @@
   color: #ae2334;
 }
 
+.login-error {
+  color: #ae2334;
+  overflow-wrap: anywhere;
+}
+
+.login-actions {
+  margin-top: auto;
+}
+
 .book-turn {
   display: none;
   align-self: flex-end;

@@ -15,14 +15,22 @@ interface Call {
   init: RequestInit | undefined;
 }
 
-function github(options: { scope?: string; tokenStatus?: number; userStatus?: number; user?: unknown }) {
+function github(options: {
+  scope?: string;
+  tokenStatus?: number;
+  userStatus?: number;
+  user?: unknown;
+}) {
   const calls: Call[] = [];
   const fakeFetch = (async (url: string, init?: RequestInit) => {
     calls.push({ url, init });
     if (url === GITHUB_TOKEN_URL) {
       const body = JSON.parse(String(init?.body)) as { client_secret?: string };
       if (body.client_secret !== CLIENT_SECRET) {
-        return Response.json({ error: "incorrect_client_credentials", error_description: "super-secret-detail" });
+        return Response.json({
+          error: "incorrect_client_credentials",
+          error_description: "super-secret-detail",
+        });
       }
       if (options.tokenStatus && options.tokenStatus !== 200) {
         return Response.json({ error: "bad_verification_code" }, { status: options.tokenStatus });
@@ -68,7 +76,9 @@ describe("buildAuthorizeUrl", () => {
     );
     expect(`${url.origin}${url.pathname}`).toBe(GITHUB_AUTHORIZE_URL);
     expect(url.searchParams.get("client_id")).toBe("Iv1.test");
-    expect(url.searchParams.get("redirect_uri")).toBe("http://localhost:3000/login/github/callback");
+    expect(url.searchParams.get("redirect_uri")).toBe(
+      "http://localhost:3000/login/github/callback",
+    );
     expect(url.searchParams.get("state")).toBe("abc");
     expect(url.searchParams.get("client_secret")).toBeNull();
     expect(url.searchParams.has("scope")).toBe(false);

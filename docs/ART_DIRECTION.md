@@ -183,7 +183,7 @@ No animation is required in current scope. When animation arrives:
 |---|---|---|
 | Style | Frame-by-frame, short loops, 2–8 frames. | Guideline |
 | Frame rate | Low and consistent: 4–8 fps. | Guideline |
-| Subtlety | Small elements only: smoke, flags, blinking lights, water. Buildings themselves never move. | Rule |
+| Subtlety | Small elements only: smoke, flags, blinking lights, water. Buildings themselves never move. On the fixture city, civilians and one car may move along the roads; the public city stays still. | Rule |
 | Night lights | Delivered as a separate **lights overlay** PNG with the same canvas as the base sprite, containing only lit windows and lamps. | Proposal |
 | Frames layout | One horizontal strip per animation, equal frame sizes. | Guideline |
 

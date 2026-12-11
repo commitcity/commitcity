@@ -38,7 +38,7 @@ export function CityView({ initial }: { initial: CityParams }) {
     select,
     hovered,
     stats,
-  } = useCity(input, initial);
+  } = useCity(input, { ...initial, life: true });
 
   useEffect(() => {
     const query = cityQuery({ fixture, orientation, repo: selected?.name ?? null });

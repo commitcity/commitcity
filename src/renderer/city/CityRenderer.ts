@@ -1,4 +1,4 @@
-import { Sprite } from "pixi.js";
+import { Sprite, Texture } from "pixi.js";
 import type { AssetCatalog } from "@/core/assets";
 import type { CityModel } from "@/core/model";
 import {
@@ -14,6 +14,7 @@ import {
 } from "@/core/view";
 import type { Rgb } from "../pixels";
 import { PixelStage } from "../stage";
+import { LIFE_FPS, actorBitmap, lifeAt, type ActorPose } from "./cityLife";
 import type { LoadedAssets } from "./loadAssets";
 import { CityTextures } from "./textures";
 
@@ -40,6 +41,18 @@ export class CityRenderer {
   private objects: RenderItem[] = [];
   private hovered: string | null = null;
   private selected: string | null = null;
+  /** Dev fixture only. Civilians and a car use the roads; the public city never sets this. */
+  private life = false;
+  private reducedMotion = false;
+  private motionQuery: MediaQueryList | null = null;
+  private lifeTick = 0;
+  private lifeAcc = 0;
+  private lifeLast = 0;
+  private lifeFrame = 0;
+  private readonly actors: Sprite[] = [];
+  private readonly actorFrames = new Map<string, Texture>();
+  /** Screen Y of each object sprite's feet, so actors can slip between buildings. */
+  private readonly depthY = new Map<Sprite, number>();
 
   /** The repository under the mouse changed (null when none). */
   onHoverChange: (repoId: string | null) => void = () => {};
@@ -48,6 +61,20 @@ export class CityRenderer {
 
   set onZoomChange(handler: (zoom: number) => void) {
     this.stage.onZoomChange = handler;
+  }
+
+  /**
+   * On the fixture city, civilians walk the roads and one car drives them, at
+   * {@link LIFE_FPS}. Buildings are not moved. Off when the viewer prefers reduced motion.
+   */
+  setLife(enabled: boolean) {
+    this.life = enabled;
+    if (!enabled) {
+      this.stopLife();
+      return;
+    }
+    this.watchMotion();
+    if (this.scene) this.armLife();
   }
 
   async init(parent: HTMLElement): Promise<boolean> {
@@ -109,6 +136,14 @@ export class CityRenderer {
     if (!this.stage.ready) return;
     const previous = this.scene;
     this.scene = scene;
+    if (previous?.model !== scene.model) {
+      this.lifeTick = 0;
+      this.lifeAcc = 0;
+      this.lifeLast = 0;
+    }
+    // Actors go before the clear: it destroys every sprite, and these own their textures.
+    this.stopLife();
+    this.depthY.clear();
     // Sprites go first: they reference the textures that may be replaced below.
     this.stage.clear();
     if (
@@ -140,8 +175,10 @@ export class CityRenderer {
       const origin = spriteOrigin(item, sprite.texture.width, sprite.texture.height);
       sprite.position.set(origin.x, origin.y);
       this.stage.objectLayer.addChild(sprite);
+      this.depthY.set(sprite, item.screenY);
     }
     this.objects = list.objects;
+    this.armLife();
     this.drawOverlay();
 
     const { minX, minY, maxX, maxY } = scene.model.bounds;
@@ -183,9 +220,129 @@ export class CityRenderer {
   }
 
   destroy() {
+    this.stopLife();
+    this.motionQuery?.removeEventListener("change", this.onMotionChange);
+    this.motionQuery = null;
     this.stage.destroy();
     this.textures?.destroy();
   }
+
+  private watchMotion() {
+    if (this.motionQuery || typeof window === "undefined") return;
+    this.motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    this.reducedMotion = this.motionQuery.matches;
+    this.motionQuery.addEventListener("change", this.onMotionChange);
+  }
+
+  private readonly onMotionChange = () => {
+    this.reducedMotion = this.motionQuery?.matches ?? false;
+    if (this.life && this.scene) this.armLife();
+  };
+
+  /** Drops the road actors. Building sprites are left where setScene put them. */
+  private stopLife() {
+    if (this.lifeFrame !== 0) cancelAnimationFrame(this.lifeFrame);
+    this.lifeFrame = 0;
+    for (const sprite of this.actors) sprite.destroy();
+    this.actors.length = 0;
+    for (const texture of this.actorFrames.values()) texture.destroy(true);
+    this.actorFrames.clear();
+  }
+
+  private armLife() {
+    this.stopLife();
+    const scene = this.scene;
+    if (!this.life || !scene) return;
+    const poses = this.poses(this.reducedMotion);
+    for (const pose of poses) {
+      const sprite = new Sprite(this.actorTexture(pose));
+      sprite.anchor.set(0.5, 1);
+      sprite.eventMode = "none";
+      this.actors.push(sprite);
+    }
+    this.layoutActors(poses);
+    if (!this.reducedMotion && poses.length > 0)
+      this.lifeFrame = requestAnimationFrame(this.onLife);
+  }
+
+  private readonly onLife = (now: number) => {
+    if (this.lifeLast !== 0) this.lifeAcc += now - this.lifeLast;
+    this.lifeLast = now;
+    const step = 1000 / LIFE_FPS;
+    let moved = false;
+    while (this.lifeAcc >= step) {
+      this.lifeAcc -= step;
+      this.lifeTick += 1;
+      moved = true;
+    }
+    if (moved) this.layoutActors(this.poses(false));
+    this.lifeFrame = requestAnimationFrame(this.onLife);
+  };
+
+  private poses(still: boolean): ActorPose[] {
+    const scene = this.scene;
+    if (!scene) return [];
+    const frame = lifeAt(scene.model.roads, still ? 0 : this.lifeTick, still);
+    return [...frame.people, ...(frame.car ? [frame.car] : [])];
+  }
+
+  private actorTexture(pose: ActorPose): Texture {
+    const scene = this.scene!;
+    const facing = ((pose.facing + scene.orientation) % 4) as 0 | 1 | 2 | 3;
+    const variant = pose.kind === "car" ? 0 : pose.variant % 3;
+    const key = `${pose.kind}:${variant}:${facing}:${pose.frame}`;
+    const cached = this.actorFrames.get(key);
+    if (cached) return cached;
+    const texture = textureFrom(actorBitmap(pose.kind, facing, pose.frame, variant));
+    this.actorFrames.set(key, texture);
+    return texture;
+  }
+
+  /** Moves only the actor sprites. Building positions were set once in setScene. */
+  private layoutActors(poses: readonly ActorPose[]) {
+    const scene = this.scene;
+    if (!scene) return;
+    const layer = this.stage.objectLayer;
+    const placed = poses.map((pose, index) => ({ pose, sprite: this.actors[index]! }));
+    placed.sort((a, b) => this.feet(a.pose).y - this.feet(b.pose).y);
+    for (const { sprite } of placed) {
+      if (sprite.parent) layer.removeChild(sprite);
+    }
+    for (const { pose, sprite } of placed) {
+      const feet = this.feet(pose);
+      sprite.texture = this.actorTexture(pose);
+      sprite.position.set(feet.x, feet.y);
+      let index = 0;
+      while (
+        index < layer.children.length &&
+        (this.depthY.get(layer.children[index] as Sprite) ?? 0) <= feet.y
+      ) {
+        index += 1;
+      }
+      layer.addChildAt(sprite, index);
+      this.depthY.set(sprite, feet.y);
+    }
+  }
+
+  private feet(pose: ActorPose): { x: number; y: number } {
+    const scene = this.scene!;
+    const view = rotatePoint({ x: pose.x, y: pose.y }, scene.orientation);
+    const screen = worldToScreen(view, scene.tile);
+    // The tile center is the middle of the diamond; feet sit lower, on the road.
+    return { x: Math.round(screen.x), y: Math.round(screen.y + 6) };
+  }
+}
+
+function textureFrom(bitmap: { width: number; height: number; rgba: Uint8ClampedArray }): Texture {
+  const canvas = document.createElement("canvas");
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const image = new ImageData(bitmap.width, bitmap.height);
+  image.data.set(bitmap.rgba);
+  canvas.getContext("2d")!.putImageData(image, 0, 0);
+  const texture = Texture.from(canvas);
+  texture.source.scaleMode = "nearest";
+  return texture;
 }
 
 /**

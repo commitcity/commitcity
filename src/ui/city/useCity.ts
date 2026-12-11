@@ -22,6 +22,11 @@ export interface CityStart {
   /** Name of the repository to select and center on. */
   repo: string | null;
   /**
+   * Fixture city only: civilians walk the roads and one car drives them.
+   * The public city leaves this off.
+   */
+  life?: boolean;
+  /**
    * A backdrop city: no keyboard controls, and the camera drifts slowly unless
    * the viewer prefers reduced motion. Pointer input is left to the page's CSS.
    */
@@ -49,6 +54,7 @@ export interface City {
  */
 export function useCity(input: CityInput, start: CityStart): City {
   const passive = start.passive ?? false;
+  const life = start.life ?? false;
   const hostRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<CityRenderer | null>(null);
   const [ready, setReady] = useState(false);
@@ -102,6 +108,7 @@ export function useCity(input: CityInput, start: CityStart): City {
     void import("@/renderer/city/CityRenderer").then(async ({ CityRenderer }) => {
       if (cancelled || !hostRef.current) return;
       renderer = new CityRenderer();
+      renderer.setLife(life);
       renderer.onZoomChange = setZoomState;
       renderer.onHoverChange = setHovered;
       renderer.onTap = setSelected;

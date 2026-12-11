@@ -47,6 +47,11 @@ export default function HomePage() {
               ))}
               .
             </p>
+            <p className="home-examples">
+              <Link href="/login" data-cuelume-navigate>
+                Sign in with GitHub
+              </Link>
+            </p>
           </>
         }
       />

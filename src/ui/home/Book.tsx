@@ -17,6 +17,7 @@ export function Book({
   right,
   leftLabel,
   rightLabel,
+  startOpen = false,
 }: {
   title: string;
   subtitle: string;
@@ -25,8 +26,10 @@ export function Book({
   /** Names of the pages, for the buttons that turn to them on narrow screens. */
   leftLabel: string;
   rightLabel: string;
+  /** Skip the cover. The sign-in page is already the thing the visitor came for. */
+  startOpen?: boolean;
 }) {
-  const [state, setState] = useState<State>("closed");
+  const [state, setState] = useState<State>(startOpen ? "open" : "closed");
   const [page, setPage] = useState<Page>("right");
   const rightRef = useRef<HTMLElement>(null);
 

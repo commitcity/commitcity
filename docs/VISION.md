@@ -20,19 +20,19 @@ Every statement in this document is tagged with one of three scope levels (see [
 
 ## 1. What CommitCity is
 
-CommitCity turns a developer's GitHub history into a **living, isometric pixel-art city**.
+CommitCity turns a developer's GitHub history into an **isometric pixel-art city**, and that city may be a **living, farmable game**.
 
-Each repository becomes a building. How a repository looks — its size, style, district, and condition — is derived from real data: languages, stars, commit activity, age, and status. The city is **generated deterministically**: the same input always produces the same city, and a city grows outward over time instead of reshuffling itself.
+Each repository becomes a building. How a repository looks — its size, style, district, and condition — is derived from real data: languages, stars, commit activity, age, and status. The city is **generated deterministically**: the same input always produces the same city, and a city grows outward over time instead of reshuffling itself. A small history stays a small village. The city is never padded with neutral filler buildings to look bigger.
 
-Users can explore their city like a small city-builder game: pan, zoom, inspect buildings, and share a public link to their city.
+People explore the city — pan, zoom, inspect buildings — and share a public link. The same link shows the same city, because generation does not depend on who is looking.
 
-CommitCity is **a visualization, not a simulation**. It borrows the *look and feel* of city-builder games, not their economic or management systems.
+On 11 December 2026 the project accepted a further direction: CommitCity can be a place you come back to and tend, in the spirit of SimCity, Fazendinha Feliz, and Café Mania. You can leave it running beside the work day. That play sits on the city the generator already built from GitHub. Buildings keep the positions the generator gave them. This document records the direction. It does not choose the tending loops.
 
 ## 2. Who it is for
 
 | Audience | What they get |
 |---|---|
-| **Developers** (primary) | A beautiful, personal artifact that represents their work and that they want to share. |
+| **Developers** (primary) | A personal city of their work: something they want to show, come back to, and tend. |
 | **Recruiters, peers, and communities** | A more memorable way to browse someone's body of work than a list of repositories. |
 | **Pixel artists and designers** | A real, visible, open-source project where their artwork is credited and used by many people. |
 | **Open-source contributors** | A friendly, well-documented project with clear, small tasks across code and art. |
@@ -48,7 +48,8 @@ CommitCity gives that history **a place**: something spatial, explorable, person
 ## 4. What makes it different
 
 - **Authentic pixel art, not low-poly 3D.** The visual target is detailed isometric sprite art in the spirit of TheoTown: streets, modular buildings, vegetation, and small ambient details.
-- **Deterministic and stable.** A city is a pure function of its input data. Adding a repository never moves existing buildings. This makes cities recognizable over time and enables timelapses.
+- **Deterministic and stable.** A city is a pure function of its input data. Adding a repository never moves existing buildings. This makes cities recognizable over time and enables timelapses. Farmable play uses that same layout.
+- **A city you can come back to.** As of 11 December 2026, a living, farmable game is an accepted direction, in the spirit of SimCity, Fazendinha Feliz, and Café Mania. What stays out is listed in [Non-goals](#8-non-goals).
 - **Data-driven buildings.** Building types are defined by data (a sprite plus a manifest), not by code. Artists can contribute buildings without touching the renderer — similar in spirit to TheoTown's plugin system.
 - **Community-built.** Code *and* art are open, licensed, and credited. The project is designed from day one to accept contributions from non-programmers.
 
@@ -80,13 +81,14 @@ Data source in current scope: **public repositories owned by the user**.
 - **Day/night cycle** with lit windows reflecting recent activity.
 - **Community building packs** (sprite + manifest) loaded by the renderer.
 - **Share images** (social preview of a city).
+- **Living, farmable play** on the generated city, in the spirit of SimCity, Fazendinha Feliz, and Café Mania: a place you return to, tend, and can leave running. Accepted on 11 December 2026. The layout stays a pure function of its GitHub input. A small history stays a small village. The concrete loops are chosen later, not in this document.
 
 ### 5.3 Ideas (not committed)
 
 - Animated traffic whose density reflects commit activity.
 - Seasons and weather.
 - Comparing or connecting cities of collaborators.
-- Private repositories (requires authentication; see [Non-goals](#8-non-goals)).
+- Private repositories. If they are ever included, sign-in is GitHub OAuth only (see [Non-goals](#8-non-goals)).
 - Landmarks for special achievements (for example, a first repository with 1,000 stars).
 
 ---
@@ -115,6 +117,11 @@ Data source in current scope: **public repositories owned by the user**.
 2. They add the sprite and a small manifest file in a pull request.
 3. Once merged, the building can appear in any city whose repositories match its rules.
 
+**J5 — "Come back and tend the city" (later)**
+1. A developer opens their city again, or leaves it open beside their work.
+2. The generated buildings are where they were. The same GitHub input still produces the same city.
+3. They tend the living city. The loops themselves are not chosen in this document.
+
 ### 6.2 City exploration
 
 - **Pan**: drag (mouse or touch), keyboard arrows.
@@ -136,7 +143,7 @@ Each repository maps to **exactly one building**. The mapping below is a **propo
 | Archived | Abandoned / decayed variant | Proposal |
 | Fork | Smaller, annex-style building | Confirmed |
 
-Mechanics borrowed from city builders, **as visualization only**:
+How GitHub data becomes the city. These mappings stay a deterministic reading of the repositories. Farmable play uses the city they describe:
 
 - **Zoning → districts** by language or topic.
 - **Building levels → repository growth.**
@@ -161,6 +168,7 @@ Rotation is part of the long-term experience but **not** part of the current sco
 - One public page per GitHub user, available without signing in.
 - The page shows the city plus a small summary (repository count, top languages).
 - Data is cached to respect GitHub API limits; the page shows when it was last updated.
+- When the product has an account, sign-in is **GitHub OAuth only**. There is no password and no other provider. Opening a public city does not require an account.
 
 ### 6.7 City size
 
@@ -176,19 +184,24 @@ Rotation is part of the long-term experience but **not** part of the current sco
 3. **A city with a community**: artist-contributed building packs, credits, and themes. *(Later.)*
 4. **A richer city**: optional data sources, ambient life, special landmarks. *(Ideas.)*
 
+**Accepted direction, 11 December 2026.** A living, farmable city on that same ground: a place you return to and tend, in the spirit of SimCity, Fazendinha Feliz, and Café Mania, and that you can leave running beside the work day. The loops are Later (§5.2). They keep the generated city, determinism, and the small village. The numbered steps above stay the order for the shareable city, time, community, and a richer city.
+
 Each step must be complete and polished before the next begins.
 
 ## 8. Non-goals
 
 These are explicitly **out of scope** and should not be added without a new discussion:
 
-- **City-management simulation**: no budget, taxes, power, water, happiness, or citizen needs.
+- **Paid resources, paid features, or other monetization.**
+- **Ranking or comparing developers** by score, leaderboard, or contest.
 - **Disasters or destructive events.**
-- **Free camera rotation or 3D rendering.**
-- **User accounts and login** in the current scope. Public data only.
+- **3D rendering.** The picture stays isometric pixel art.
+- **A free camera.** The view stays the bounded isometric camera: pan, integer zoom, and (later) four 90° orientations. No free rotation.
+- **Any sign-in that is not GitHub OAuth.** No password, and no other provider. A public city stays readable without an account (§6.6).
 - **Private repositories** in the current scope.
-- **Ranking or comparing developers** by score.
-- **Paid features or monetization.**
+- **Filler buildings** that exist only to make a small history look larger (§6.7).
+
+A living, farmable game is an accepted direction (§1, §7). It follows this list, deterministic generation, TheoTown as a visual reference only, and the small village.
 
 ## 9. Guiding principles
 
@@ -198,13 +211,17 @@ These are explicitly **out of scope** and should not be added without a new disc
 4. **Data-driven content.** New buildings should not require code changes.
 5. **Contributor-friendly.** Documentation is a feature; non-programmers are first-class contributors.
 6. **No premature complexity.** No services, databases, or abstractions before they are needed.
-7. **Free to run.** The project must be able to operate on free hosting tiers.
+7. **Free to run.** The project must be able to operate on free hosting tiers. Play stays free of paid resources.
+8. **Play keeps the generated city.** Farmable play may arrive later. It keeps the deterministic layout, and a small history stays a small village.
 
 ## 10. Decisions recorded in this document
 
 | Decision | Status |
 |---|---|
-| CommitCity is a visualization, not a simulation | Confirmed |
+| CommitCity is a visualization, not a simulation | Superseded on 11 December 2026. A living, farmable game is an accepted direction; the generated city stays |
+| Living, farmable play in the spirit of SimCity, Fazendinha Feliz, and Café Mania, on the deterministic GitHub city | Confirmed — authorized 11 December 2026 |
+| Paid resources, ranking, disasters, 3D, and a free camera stay out | Confirmed |
+| Sign-in is GitHub OAuth only; no password and no other provider | Confirmed — authorized 11 December 2026 |
 | TheoTown is a visual reference only; all assets original or licensed | Confirmed |
 | Deterministic, append-only city layout | Confirmed |
 | Current-scope data: public repositories owned by the user | Confirmed |
@@ -223,3 +240,4 @@ These are explicitly **out of scope** and should not be added without a new disc
 ## 11. Open questions
 
 1. Who is the first pixel artist, and how do we attract them? Until then, the project uses code-generated placeholder art.
+2. Which tending loops belong in the living, farmable game? They are not chosen here. Loops that charge money, rank people, destroy the city, leave isometric pixel art, or free the camera are already out (§8).

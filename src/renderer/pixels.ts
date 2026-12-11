@@ -36,6 +36,11 @@ export class Pixels {
     this.data.data[i + 3] = 255;
   }
 
+  /** A copy of the bitmap. Callers may recolor it without touching this drawing. */
+  rgba(): Uint8ClampedArray {
+    return new Uint8ClampedArray(this.data.data);
+  }
+
   /** Which pixels are opaque, for hit testing. */
   mask(): HitMask {
     const opaque = new Uint8Array(this.width * this.height);

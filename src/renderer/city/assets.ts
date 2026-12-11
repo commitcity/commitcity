@@ -40,6 +40,22 @@ export class AtlasTextures {
     return texture;
   }
 
+  /** A copy of the frame's pixels, or undefined when the atlas has no such frame. */
+  bitmap(
+    textureKey: string,
+  ): { width: number; height: number; rgba: Uint8ClampedArray } | undefined {
+    const frame = this.frame(textureKey);
+    const atlas = this.assets.atlas;
+    if (!frame || !atlas) return undefined;
+    const { x, y, width, height } = frame;
+    const rgba = new Uint8ClampedArray(width * height * 4);
+    for (let row = 0; row < height; row++) {
+      const src = ((y + row) * atlas.width + x) * 4;
+      rgba.set(atlas.data.subarray(src, src + width * 4), row * width * 4);
+    }
+    return { width, height, rgba };
+  }
+
   mask(textureKey: string): HitMask | undefined {
     const frame = this.frame(textureKey);
     const atlas = this.assets.atlas;

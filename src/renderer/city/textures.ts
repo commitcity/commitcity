@@ -24,6 +24,11 @@ export class CityTextures {
     return this.atlas?.texture(textureKey) ?? this.placeholders.texture(textureKey);
   }
 
+  /** A copy of the texture's pixels. Artist frames win, then placeholders. */
+  bitmap(textureKey: string): { width: number; height: number; rgba: Uint8ClampedArray } {
+    return this.atlas?.bitmap(textureKey) ?? this.placeholders.bitmap(textureKey);
+  }
+
   /** Opaque pixels of the texture, for hit testing. */
   mask(textureKey: string): HitMask {
     return this.atlas?.mask(textureKey) ?? this.placeholders.mask(textureKey);

@@ -1,4 +1,4 @@
-import { Sprite } from "pixi.js";
+import { Sprite, Texture } from "pixi.js";
 import type { AssetCatalog } from "@/core/assets";
 import type { CityModel } from "@/core/model";
 import {
@@ -16,6 +16,7 @@ import type { Rgb } from "../pixels";
 import { PixelStage } from "../stage";
 import type { LoadedAssets } from "./loadAssets";
 import { CityTextures } from "./textures";
+import { COOL_WINDOW, WINDOW_FPS, findLitWindow, withWindowPhase } from "./windowBreath";
 
 export interface CityScene {
   model: CityModel;
@@ -40,6 +41,20 @@ export class CityRenderer {
   private objects: RenderItem[] = [];
   private hovered: string | null = null;
   private selected: string | null = null;
+  /** Dev fixture only. One painted window swaps phase; the public city never sets this. */
+  private breathe = false;
+  private reducedMotion = false;
+  private motionQuery: MediaQueryList | null = null;
+  private readonly buildingSprites = new Map<string, Sprite>();
+  private breath: {
+    sprite: Sprite;
+    rest: Texture;
+    alt: Texture;
+    phase: 0 | 1;
+    acc: number;
+    last: number;
+  } | null = null;
+  private breathFrame = 0;
 
   /** The repository under the mouse changed (null when none). */
   onHoverChange: (repoId: string | null) => void = () => {};
@@ -48,6 +63,16 @@ export class CityRenderer {
 
   set onZoomChange(handler: (zoom: number) => void) {
     this.stage.onZoomChange = handler;
+  }
+
+  /**
+   * On the fixture city, one already-painted window alternates warm and cool
+   * at {@link WINDOW_FPS}. Off when the viewer prefers reduced motion.
+   */
+  setBreathe(enabled: boolean) {
+    this.breathe = enabled;
+    this.watchMotion();
+    if (this.scene) this.armBreath();
   }
 
   async init(parent: HTMLElement): Promise<boolean> {
@@ -109,6 +134,9 @@ export class CityRenderer {
     if (!this.stage.ready) return;
     const previous = this.scene;
     this.scene = scene;
+    // Drop the phase texture before the sprites that show it are destroyed.
+    this.stopBreath();
+    this.buildingSprites.clear();
     // Sprites go first: they reference the textures that may be replaced below.
     this.stage.clear();
     if (
@@ -140,8 +168,10 @@ export class CityRenderer {
       const origin = spriteOrigin(item, sprite.texture.width, sprite.texture.height);
       sprite.position.set(origin.x, origin.y);
       this.stage.objectLayer.addChild(sprite);
+      if (item.pickId) this.buildingSprites.set(item.pickId, sprite);
     }
     this.objects = list.objects;
+    this.armBreath();
     this.drawOverlay();
 
     const { minX, minY, maxX, maxY } = scene.model.bounds;
@@ -183,9 +213,97 @@ export class CityRenderer {
   }
 
   destroy() {
+    this.stopBreath();
+    this.motionQuery?.removeEventListener("change", this.onMotionChange);
+    this.motionQuery = null;
     this.stage.destroy();
     this.textures?.destroy();
   }
+
+  private watchMotion() {
+    if (this.motionQuery || typeof window === "undefined") return;
+    this.motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    this.reducedMotion = this.motionQuery.matches;
+    this.motionQuery.addEventListener("change", this.onMotionChange);
+  }
+
+  private readonly onMotionChange = () => {
+    this.reducedMotion = this.motionQuery?.matches ?? false;
+    if (this.reducedMotion) this.stopBreath();
+    else this.armBreath();
+  };
+
+  /**
+   * Recolors one window on the building nearest the city center that already
+   * has a lit pane. The sprite does not move, and the hit mask stays the original.
+   */
+  private armBreath() {
+    this.stopBreath();
+    const textures = this.textures;
+    const scene = this.scene;
+    if (!this.breathe || this.reducedMotion || !textures || !scene) return;
+
+    const ranked = [...scene.model.buildings].sort((a, b) => {
+      const distance = (origin: { x: number; y: number }) =>
+        Math.abs(origin.x) + Math.abs(origin.y);
+      const delta = distance(a.origin) - distance(b.origin);
+      if (delta !== 0) return delta;
+      return a.repoId < b.repoId ? -1 : 1;
+    });
+
+    for (const building of ranked) {
+      const sprite = this.buildingSprites.get(building.repoId);
+      const item = this.objects.find((object) => object.pickId === building.repoId);
+      if (!sprite || !item) continue;
+      const bitmap = textures.bitmap(item.textureKey);
+      const pane = findLitWindow(bitmap.rgba, bitmap.width, bitmap.height);
+      if (!pane) continue;
+      const alt = textureFrom(
+        withWindowPhase(bitmap.rgba, bitmap.width, pane, COOL_WINDOW),
+        bitmap.width,
+        bitmap.height,
+      );
+      this.breath = { sprite, rest: sprite.texture, alt, phase: 0, acc: 0, last: 0 };
+      this.breathFrame = requestAnimationFrame(this.onBreath);
+      return;
+    }
+  }
+
+  private readonly onBreath = (now: number) => {
+    const breath = this.breath;
+    if (!breath) return;
+    if (breath.last !== 0) breath.acc += now - breath.last;
+    breath.last = now;
+    const step = 1000 / WINDOW_FPS;
+    if (breath.acc >= step) {
+      breath.acc %= step;
+      breath.phase = breath.phase === 0 ? 1 : 0;
+      breath.sprite.texture = breath.phase === 1 ? breath.alt : breath.rest;
+    }
+    this.breathFrame = requestAnimationFrame(this.onBreath);
+  };
+
+  private stopBreath() {
+    if (this.breathFrame !== 0) cancelAnimationFrame(this.breathFrame);
+    this.breathFrame = 0;
+    const breath = this.breath;
+    this.breath = null;
+    if (!breath) return;
+    breath.sprite.texture = breath.rest;
+    breath.alt.destroy(true);
+  }
+}
+
+function textureFrom(rgba: Uint8ClampedArray, width: number, height: number): Texture {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const image = new ImageData(width, height);
+  image.data.set(rgba);
+  canvas.getContext("2d")!.putImageData(image, 0, 0);
+  const texture = Texture.from(canvas);
+  texture.source.scaleMode = "nearest";
+  return texture;
 }
 
 /**

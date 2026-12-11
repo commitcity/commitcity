@@ -26,6 +26,11 @@ export interface CityStart {
    * the viewer prefers reduced motion. Pointer input is left to the page's CSS.
    */
   passive?: boolean;
+  /**
+   * Fixture city only: one painted window breathes. The public city leaves this off,
+   * so a shared link still shows the still city.
+   */
+  breathe?: boolean;
 }
 
 export interface City {
@@ -49,6 +54,7 @@ export interface City {
  */
 export function useCity(input: CityInput, start: CityStart): City {
   const passive = start.passive ?? false;
+  const breathe = start.breathe ?? false;
   const hostRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<CityRenderer | null>(null);
   const [ready, setReady] = useState(false);
@@ -102,6 +108,7 @@ export function useCity(input: CityInput, start: CityStart): City {
     void import("@/renderer/city/CityRenderer").then(async ({ CityRenderer }) => {
       if (cancelled || !hostRef.current) return;
       renderer = new CityRenderer();
+      renderer.setBreathe(breathe);
       renderer.onZoomChange = setZoomState;
       renderer.onHoverChange = setHovered;
       renderer.onTap = setSelected;

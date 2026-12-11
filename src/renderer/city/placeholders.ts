@@ -87,6 +87,12 @@ export class CityPlaceholders {
     return this.entry(textureKey).mask;
   }
 
+  /** A copy of the drawn bitmap, for a renderer-only recolor of pixels already there. */
+  bitmap(textureKey: string): { width: number; height: number; rgba: Uint8ClampedArray } {
+    const pixels = this.draw(textureKey);
+    return { width: pixels.width, height: pixels.height, rgba: pixels.rgba() };
+  }
+
   destroy() {
     for (const { texture } of this.entries.values()) texture.destroy(true);
     this.entries.clear();
